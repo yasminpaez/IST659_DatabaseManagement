@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<!-- Adapted from Kelvin King's IST659 Unit 11 NYSE Portfolio Tracker shell, October 18, 2026.
+     To refresh, replace the JSON inside the snapshot script with the output of 06_Export_Website.sql. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NYSE Portfolio Tracker · Trading desk</title>
+<style>
+
+  :root{
+    --ink:#1c2430;
+    --ink-soft:#5a6675;
+    --rule:#d8dde4;
+    --page:#f7f8fa;
+    --panel:#ffffff;
+    --bind:#0f5c4a;        /* the data-contract accent, used nowhere else */
+    --bind-bg:#eaf3f0;
+    --warn:#8a3324;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--page);
+    color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  code,.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace}
+
+  .app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+
+  /* ---------- navigation ---------- */
+  nav{background:var(--ink);padding:22px 0}
+  nav h1{
+    color:#fff;font-size:15px;font-weight:600;margin:0 20px 4px;letter-spacing:.01em;
+  }
+  nav p{color:#8b98a8;font-size:12px;margin:0 20px 22px}
+  nav button{
+    display:block;width:100%;text-align:left;background:none;border:0;
+    color:#c3ccd8;padding:9px 20px;font:inherit;font-size:14px;cursor:pointer;
+    border-left:3px solid transparent;
+  }
+  nav button:hover{color:#fff;background:#26303d}
+  nav button[aria-current="true"]{
+    color:#fff;background:#26303d;border-left-color:var(--bind);font-weight:600;
+  }
+  nav button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+
+  /* ---------- content ---------- */
+  main{padding:30px 34px 60px;max-width:1000px}
+  .screen[hidden]{display:none}
+  h2{font-size:21px;margin:0 0 4px;font-weight:600}
+  .purpose{color:var(--ink-soft);margin:0 0 18px;max-width:62ch}
+
+  /* the data contract: the centre of this template */
+  .binds{
+    background:var(--bind-bg);border-left:3px solid var(--bind);
+    padding:11px 14px;margin:0 0 22px;font-size:13px;
+  }
+  .binds b{color:var(--bind);font-weight:600;display:block;margin-bottom:4px;font-size:12px}
+  .binds div{margin:2px 0}
+  .binds code{background:#fff;padding:1px 5px;border:1px solid #cfe0da;font-size:12px}
+
+  /* ---------- tables ---------- */
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--rule)}
+  caption{text-align:left;color:var(--ink-soft);font-size:13px;padding:0 0 7px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);font-size:14px}
+  th{background:#eef1f5;font-weight:600;font-size:13px}
+  tbody tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;font-family:ui-monospace,Consolas,monospace}
+  .pill{display:inline-block;padding:1px 8px;border:1px solid var(--rule);font-size:12px;background:#f2f4f7}
+
+  /* ---------- forms ---------- */
+  .field{margin:0 0 14px;max-width:420px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+  .field input,.field select,.field textarea{
+    width:100%;padding:7px 9px;border:1px solid #aab4c0;background:#fff;font:inherit;font-size:14px;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{
+    outline:2px solid var(--bind);outline-offset:-1px;border-color:var(--bind);
+  }
+  .hint{font-size:12px;color:var(--ink-soft);margin-top:3px}
+  .actions{margin-top:20px;display:flex;gap:10px;align-items:center}
+  button.primary{background:var(--ink);color:#fff;border:0;padding:9px 18px;font:inherit;cursor:pointer}
+  button.primary:hover{background:#2b3644}
+  button.quiet{background:#fff;color:var(--ink);border:1px solid #aab4c0;padding:9px 18px;font:inherit;cursor:pointer}
+  button:focus-visible{outline:2px solid var(--bind);outline-offset:2px}
+
+  .said{
+    margin-top:16px;padding:11px 14px;border:1px solid var(--rule);background:#fff;font-size:14px;
+  }
+  .said[hidden]{display:none}
+  .said strong{display:block;margin-bottom:3px}
+
+  .note{
+    border:1px dashed #b9a48f;background:#fdf8f2;padding:12px 14px;font-size:13.5px;
+    color:#5d4a38;margin:26px 0 0;max-width:70ch;
+  }
+  .note code{background:#fff;padding:1px 4px;border:1px solid #e0d2c2}
+
+  @media (max-width:760px){
+    .app{grid-template-columns:1fr}
+    nav{padding:14px 0}
+    nav button{display:inline-block;width:auto;border-left:0;border-bottom:3px solid transparent}
+    nav button[aria-current="true"]{border-left:0;border-bottom-color:var(--bind)}
+    main{padding:20px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.app {grid-template-columns:226px minmax(0,1fr)}
+nav {padding-top:32px}
+nav h1 {font-size:19px;line-height:1.25;margin-bottom:8px}
+nav p {color:#c3ccd8;margin-bottom:26px}
+nav button {padding:12px 18px}
+nav button[aria-current="true"] {border-left-color:#64c9b1}
+main {width:100%;max-width:1100px;padding:32px clamp(18px,4vw,52px) 60px}
+h2 {font-size:clamp(24px,3.2vw,32px);margin-bottom:6px}
+.binds {padding:9px 14px;margin-bottom:20px}
+.binds code {display:inline-block;margin:2px 2px 2px 0}
+.scroller {overflow-x:auto}
+.link {border:0;background:transparent;color:#065c49;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;white-space:nowrap}
+.detail-table th {width:11rem}
+.said textarea {display:block;width:100%;min-height:7.7rem;padding:.7rem;margin-top:.6rem;font:13px/1.45 ui-monospace,monospace}
+button:disabled {opacity:.55;cursor:default}
+#dashBody .company-name {display:block;color:var(--ink-soft);font-size:12px}
+#dashBody td.num {white-space:nowrap}
+@media(max-width:760px){
+ .app{display:block}
+ nav{padding:15px 10px 5px}
+ nav h1,nav p{margin-left:9px}
+ nav p{margin-bottom:8px}
+ nav button{padding:7px 8px;font-size:13px}
+ main{padding:20px 14px 40px}
+ th,td{padding:7px 9px}
+ .detail-table th{width:8.5rem}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="Trading desk">
+<h1>NYSE Portfolio Tracker</h1>
+<p>Group 2 · Project database export</p>
+<button data-go="list" aria-current="true">Browse trades</button>
+<button data-go="detail">Inspect a trade</button>
+<button data-go="create">Place a trade</button>
+<button data-go="report">Compare sectors</button>
+<button data-go="admin">Review trade history</button>
+<button data-go="dash">View holdings</button>
+</nav>
+<main>
+<section class="screen" id="list">
+<h2>Browse trades</h2>
+<p class="purpose">Select a reference to see the shares, execution price and portfolio for that trade.</p>
+<div class="binds"><b>Reads from</b><code>dbo.vw_TransactionList</code></div>
+<div class="scroller"><table><caption id="list-caption">Most recent trades</caption>
+<thead><tr><th>Reference</th><th>Investor</th><th>Trade</th><th class="num">Value ($)</th><th>Status</th><th>Trade date</th></tr></thead>
+<tbody id="listBody"></tbody></table></div></section>
+<section class="screen" id="detail" hidden>
+<h2>Inspect a trade</h2>
+<p class="purpose">Review the selected trade and prepare its cancellation command.</p>
+<div class="binds"><b>Reads from</b><code>dbo.vw_TransactionDetail</code><b>Writes through</b><code>dbo.p_UpdateTransactionStatus</code></div>
+<table class="detail-table"><caption id="detail-caption">Trade detail</caption><tbody id="detailBody"></tbody></table>
+<div class="actions"><button class="primary" data-proc="dbo.p_UpdateTransactionStatus" disabled>Prepare cancellation</button><button class="quiet" data-return>Back to trades</button></div>
+<div class="said" role="status" aria-live="polite" hidden></div></section>
+<section class="screen" id="create" hidden>
+<h2>Place a trade</h2>
+<p class="purpose">Choose an active portfolio and a company. The database uses the latest closing price in Price History.</p>
+<div class="binds"><b>Reads from</b><code>dbo.vw_PortfolioOptions</code> <code>dbo.vw_CompanyOptions</code><b>Writes through</b><code>dbo.p_PlaceTrade</code></div>
+<form id="order-form">
+<div class="field"><label for="f-portfolio">Portfolio</label><select id="f-portfolio" data-param="@portfolio_id" required></select></div>
+<div class="field"><label for="f-ticker">Company</label><select id="f-ticker" data-param="@ticker" required></select></div>
+<div class="field"><label for="f-type">Trade</label><select id="f-type" data-param="@transaction_type"><option>BUY</option><option>SELL</option></select></div>
+<div class="field"><label for="f-shares">Shares</label><input id="f-shares" type="number" min="1" max="2147483647" step="1" required placeholder="Whole shares" data-param="@quantity"></div>
+<div class="actions"><button type="submit" class="primary" data-proc="dbo.p_PlaceTrade">Prepare trade</button><button type="reset" class="quiet" data-clear>Clear</button></div>
+</form><div class="said" role="status" aria-live="polite" hidden></div></section>
+<section class="screen" id="report" hidden>
+<h2>Compare sectors</h2>
+<p class="purpose">Gross value counts both purchases and sales. Each sector total covers its executed trades across all portfolios.</p>
+<div class="binds"><b>Reads from</b><code>dbo.vw_SectorSummary</code></div>
+<div class="scroller"><table><caption>Executed trades by sector</caption>
+<thead><tr><th>Sector</th><th class="num">Companies</th><th class="num">Trades</th><th class="num">Total value ($)</th><th class="num">Average trade ($)</th></tr></thead>
+<tbody id="reportBody"></tbody></table></div></section>
+<section class="screen" id="admin" hidden>
+<h2>Review trade history</h2>
+<p class="purpose">See when a trade was recorded or its status changed.</p>
+<div class="binds"><b>Reads from</b><code>dbo.vw_TransactionHistory</code><b>Recorded by</b><code>dbo.p_PlaceTrade</code> <code>dbo.trg_transactions_business_rules</code></div>
+<div class="scroller"><table><caption id="history-caption">Recent audit events</caption>
+<thead><tr><th>Reference</th><th>Investor</th><th>Trade</th><th>Event</th><th>From</th><th>To</th><th>Changed</th></tr></thead>
+<tbody id="adminBody"></tbody></table></div></section>
+<section class="screen" id="dash" hidden>
+<h2>View holdings</h2>
+<p class="purpose">Choose a portfolio to see its open positions. Market values and unrealized gains use the latest closing price in Price History.</p>
+<div class="binds"><b>Reads from</b><code>dbo.vw_PortfolioPerformance</code></div>
+<div class="field"><label for="holdings-portfolio">Portfolio</label><select id="holdings-portfolio"></select></div>
+<div class="scroller"><table><caption>Open positions</caption>
+<thead><tr><th>Company</th><th class="num">Shares held</th><th class="num">Average purchase price ($)</th><th class="num">Latest close ($)</th><th class="num">Market value ($)</th><th class="num">Unrealized gain/loss ($)</th></tr></thead>
+<tbody id="dashBody"></tbody></table></div></section>
+</main>
+</div>
+<script type="application/json" id="snapshot">{"list":[{"transaction_ref":"TX-000241","investor_name":"Ava Morgan","ticker":"AAPL","transaction_type":"BUY","transaction_value":1541.05,"status":"Cancelled","transaction_date":"2026-11-16"},{"transaction_ref":"TX-000240","investor_name":"Sophia Martinez","ticker":"CVX","transaction_type":"SELL","transaction_value":160.15,"status":"Executed","transaction_date":"2026-10-30"},{"transaction_ref":"TX-000120","investor_name":"Ava Morgan","ticker":"JPM","transaction_type":"SELL","transaction_value":690.45,"status":"Executed","transaction_date":"2026-10-30"},{"transaction_ref":"TX-000239","investor_name":"Priya Kapoor","ticker":"CVX","transaction_type":"BUY","transaction_value":1601.5,"status":"Executed","transaction_date":"2026-10-30"},{"transaction_ref":"TX-000119","investor_name":"Liam Sullivan","ticker":"JPM","transaction_type":"BUY","transaction_value":2301.5,"status":"Executed","transaction_date":"2026-10-30"},{"transaction_ref":"TX-000238","investor_name":"Ethan Brown","ticker":"CVX","transaction_type":"BUY","transaction_value":1601.5,"status":"Executed","transaction_date":"2026-10-30"}],"detail":[{"transaction_ref":"TX-000241","investor_name":"Ava Morgan","portfolio_id":1,"portfolio_name":"Retirement Portfolio","company_name":"Apple Inc.","ticker":"AAPL","sector_name":"Technology","transaction_type":"BUY","quantity":7,"price_per_share":220.15,"transaction_value":1541.05,"status":"Cancelled","transaction_datetime":"2026-11-16T00:02:48"},{"transaction_ref":"TX-000240","investor_name":"Sophia Martinez","portfolio_id":9,"portfolio_name":"Dividend Portfolio","company_name":"Chevron Corporation","ticker":"CVX","sector_name":"Energy","transaction_type":"SELL","quantity":1,"price_per_share":160.15,"transaction_value":160.15,"status":"Executed","transaction_datetime":"2026-10-30T13:00:00"},{"transaction_ref":"TX-000120","investor_name":"Ava Morgan","portfolio_id":1,"portfolio_name":"Retirement Portfolio","company_name":"JPMorgan Chase \u0026 Co.","ticker":"JPM","sector_name":"Financial Services","transaction_type":"SELL","quantity":3,"price_per_share":230.15,"transaction_value":690.45,"status":"Executed","transaction_datetime":"2026-10-30T12:30:00"},{"transaction_ref":"TX-000239","investor_name":"Priya Kapoor","portfolio_id":4,"portfolio_name":"Income Portfolio","company_name":"Chevron Corporation","ticker":"CVX","sector_name":"Energy","transaction_type":"BUY","quantity":10,"price_per_share":160.15,"transaction_value":1601.5,"status":"Executed","transaction_datetime":"2026-10-30T12:00:00"},{"transaction_ref":"TX-000119","investor_name":"Liam Sullivan","portfolio_id":7,"portfolio_name":"Growth Portfolio","company_name":"JPMorgan Chase \u0026 Co.","ticker":"JPM","sector_name":"Financial Services","transaction_type":"BUY","quantity":10,"price_per_share":230.15,"transaction_value":2301.5,"status":"Executed","transaction_datetime":"2026-10-30T11:30:00"},{"transaction_ref":"TX-000238","investor_name":"Ethan Brown","portfolio_id":10,"portfolio_name":"Energy Portfolio","company_name":"Chevron Corporation","ticker":"CVX","sector_name":"Energy","transaction_type":"BUY","quantity":10,"price_per_share":160.15,"transaction_value":1601.5,"status":"Executed","transaction_datetime":"2026-10-30T11:00:00"}],"sectors":[{"sector_name":"Financial Services","transaction_count":60,"company_count":3,"total_transaction_value":238848.25,"average_transaction_value":3980.8},{"sector_name":"Technology","transaction_count":60,"company_count":3,"total_transaction_value":178417.25,"average_transaction_value":2973.62},{"sector_name":"Energy","transaction_count":40,"company_count":2,"total_transaction_value":63251.0,"average_transaction_value":1581.28},{"sector_name":"Healthcare","transaction_count":40,"company_count":2,"total_transaction_value":40511.0,"average_transaction_value":1012.78},{"sector_name":"Communication Services","transaction_count":20,"company_count":1,"total_transaction_value":21593.25,"average_transaction_value":1079.66},{"sector_name":"Consumer Cyclical","transaction_count":20,"company_count":1,"total_transaction_value":43959.25,"average_transaction_value":2197.96}],"history":[{"transaction_ref":"TX-000241","investor_name":"Ava Morgan","ticker":"AAPL","transaction_type":"BUY","quantity":7,"audit_action":"STATUS_CHANGED","old_status":"Executed","new_status":"Cancelled","changed_at":"2026-11-16T00:02:48"},{"transaction_ref":"TX-000241","investor_name":"Ava Morgan","ticker":"AAPL","transaction_type":"BUY","quantity":7,"audit_action":"CREATED","old_status":null,"new_status":"Executed","changed_at":"2026-11-16T00:02:48"}],"performance":[{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"AAPL","company_name":"Apple Inc.","shares_held":24,"average_purchase_price":222.1,"latest_price":220.15,"market_value":5283.6,"unrealized_gain_loss":-46.9},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":32,"average_purchase_price":187.08,"latest_price":185.15,"market_value":5924.8,"unrealized_gain_loss":-61.7},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"CVX","company_name":"Chevron Corporation","shares_held":26,"average_purchase_price":161.11,"latest_price":160.15,"market_value":4163.9,"unrealized_gain_loss":-25.0},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"DIS","company_name":"Walt Disney Company","shares_held":30,"average_purchase_price":95.62,"latest_price":95.15,"market_value":2854.5,"unrealized_gain_loss":-14.0},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":13,"average_purchase_price":503.75,"latest_price":500.15,"market_value":6501.95,"unrealized_gain_loss":-46.8},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":9,"average_purchase_price":155.65,"latest_price":155.15,"market_value":1396.35,"unrealized_gain_loss":-4.5},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":15,"average_purchase_price":231.15,"latest_price":230.15,"market_value":3452.25,"unrealized_gain_loss":-15.0},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":12,"average_purchase_price":410.15,"latest_price":410.15,"market_value":4921.8,"unrealized_gain_loss":0.0},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":11,"average_purchase_price":138.75,"latest_price":135.15,"market_value":1486.65,"unrealized_gain_loss":-39.6},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":17,"average_purchase_price":28.75,"latest_price":28.15,"market_value":478.55,"unrealized_gain_loss":-10.2},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"V","company_name":"Visa Inc.","shares_held":15,"average_purchase_price":296.65,"latest_price":295.15,"market_value":4427.25,"unrealized_gain_loss":-22.5},{"portfolio_id":1,"portfolio_name":"Retirement Portfolio","investor_name":"Ava Morgan","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":28,"average_purchase_price":117.05,"latest_price":115.15,"market_value":3224.2,"unrealized_gain_loss":-53.3},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"AAPL","company_name":"Apple Inc.","shares_held":28,"average_purchase_price":222.71,"latest_price":220.15,"market_value":6164.2,"unrealized_gain_loss":-71.8},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":15,"average_purchase_price":188.25,"latest_price":185.15,"market_value":2777.25,"unrealized_gain_loss":-46.5},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"CVX","company_name":"Chevron Corporation","shares_held":30,"average_purchase_price":161.45,"latest_price":160.15,"market_value":4804.5,"unrealized_gain_loss":-39.0},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"DIS","company_name":"Walt Disney Company","shares_held":34,"average_purchase_price":96.47,"latest_price":95.15,"market_value":3235.1,"unrealized_gain_loss":-45.0},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":15,"average_purchase_price":502.75,"latest_price":500.15,"market_value":7502.25,"unrealized_gain_loss":-39.0},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":12,"average_purchase_price":154.65,"latest_price":155.15,"market_value":1861.8,"unrealized_gain_loss":6.0},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":7,"average_purchase_price":230.15,"latest_price":230.15,"market_value":1611.05,"unrealized_gain_loss":0.0},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":26,"average_purchase_price":411.5,"latest_price":410.15,"market_value":10663.9,"unrealized_gain_loss":-35.0},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":13,"average_purchase_price":136.75,"latest_price":135.15,"market_value":1756.95,"unrealized_gain_loss":-20.8},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":9,"average_purchase_price":30.25,"latest_price":28.15,"market_value":253.35,"unrealized_gain_loss":-18.9},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"V","company_name":"Visa Inc.","shares_held":17,"average_purchase_price":294.65,"latest_price":295.15,"market_value":5017.55,"unrealized_gain_loss":8.5},{"portfolio_id":2,"portfolio_name":"Growth Portfolio","investor_name":"Ava Morgan","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":32,"average_purchase_price":117.22,"latest_price":115.15,"market_value":3684.8,"unrealized_gain_loss":-66.2},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"AAPL","company_name":"Apple Inc.","shares_held":32,"average_purchase_price":223.05,"latest_price":220.15,"market_value":7044.8,"unrealized_gain_loss":-92.7},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":17,"average_purchase_price":186.25,"latest_price":185.15,"market_value":3147.55,"unrealized_gain_loss":-18.7},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"CVX","company_name":"Chevron Corporation","shares_held":34,"average_purchase_price":161.62,"latest_price":160.15,"market_value":5445.1,"unrealized_gain_loss":-50.0},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"DIS","company_name":"Walt Disney Company","shares_held":15,"average_purchase_price":97.65,"latest_price":95.15,"market_value":1427.25,"unrealized_gain_loss":-37.5},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":7,"average_purchase_price":500.75,"latest_price":500.15,"market_value":3501.05,"unrealized_gain_loss":-4.2},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":14,"average_purchase_price":156.15,"latest_price":155.15,"market_value":2172.1,"unrealized_gain_loss":-14.0},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":9,"average_purchase_price":231.65,"latest_price":230.15,"market_value":2071.35,"unrealized_gain_loss":-13.5},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":30,"average_purchase_price":412.12,"latest_price":410.15,"market_value":12304.5,"unrealized_gain_loss":-59.0},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":28,"average_purchase_price":136.21,"latest_price":135.15,"market_value":3784.2,"unrealized_gain_loss":-29.8},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":13,"average_purchase_price":29.25,"latest_price":28.15,"market_value":365.95,"unrealized_gain_loss":-14.3},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"V","company_name":"Visa Inc.","shares_held":9,"average_purchase_price":297.15,"latest_price":295.15,"market_value":2656.35,"unrealized_gain_loss":-18.0},{"portfolio_id":3,"portfolio_name":"Long-Term Portfolio","investor_name":"Marcus Chen","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":36,"average_purchase_price":116.22,"latest_price":115.15,"market_value":4145.4,"unrealized_gain_loss":-38.6},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"AAPL","company_name":"Apple Inc.","shares_held":36,"average_purchase_price":223.22,"latest_price":220.15,"market_value":7925.4,"unrealized_gain_loss":-110.6},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":9,"average_purchase_price":188.75,"latest_price":185.15,"market_value":1666.35,"unrealized_gain_loss":-32.4},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"CVX","company_name":"Chevron Corporation","shares_held":28,"average_purchase_price":160.79,"latest_price":160.15,"market_value":4484.2,"unrealized_gain_loss":-18.0},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"DIS","company_name":"Walt Disney Company","shares_held":7,"average_purchase_price":95.65,"latest_price":95.15,"market_value":666.05,"unrealized_gain_loss":-3.5},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":9,"average_purchase_price":503.25,"latest_price":500.15,"market_value":4501.35,"unrealized_gain_loss":-27.9},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":30,"average_purchase_price":155.62,"latest_price":155.15,"market_value":4654.5,"unrealized_gain_loss":-14.0},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":14,"average_purchase_price":230.65,"latest_price":230.15,"market_value":3222.1,"unrealized_gain_loss":-7.0},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":34,"average_purchase_price":410.59,"latest_price":410.15,"market_value":13945.1,"unrealized_gain_loss":-15.0},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":32,"average_purchase_price":137.08,"latest_price":135.15,"market_value":4324.8,"unrealized_gain_loss":-61.7},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":15,"average_purchase_price":30.75,"latest_price":28.15,"market_value":422.25,"unrealized_gain_loss":-39.0},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"V","company_name":"Visa Inc.","shares_held":11,"average_purchase_price":295.15,"latest_price":295.15,"market_value":3246.65,"unrealized_gain_loss":0.0},{"portfolio_id":4,"portfolio_name":"Income Portfolio","investor_name":"Priya Kapoor","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":15,"average_purchase_price":115.75,"latest_price":115.15,"market_value":1727.25,"unrealized_gain_loss":-9.0},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"AAPL","company_name":"Apple Inc.","shares_held":17,"average_purchase_price":222.75,"latest_price":220.15,"market_value":3742.55,"unrealized_gain_loss":-44.2},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":11,"average_purchase_price":186.75,"latest_price":185.15,"market_value":2036.65,"unrealized_gain_loss":-17.6},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"CVX","company_name":"Chevron Corporation","shares_held":9,"average_purchase_price":160.15,"latest_price":160.15,"market_value":1441.35,"unrealized_gain_loss":0.0},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"DIS","company_name":"Walt Disney Company","shares_held":9,"average_purchase_price":94.65,"latest_price":95.15,"market_value":856.35,"unrealized_gain_loss":4.5},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":15,"average_purchase_price":502.25,"latest_price":500.15,"market_value":7502.25,"unrealized_gain_loss":-31.5},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":34,"average_purchase_price":156.47,"latest_price":155.15,"market_value":5275.1,"unrealized_gain_loss":-45.0},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":16,"average_purchase_price":232.15,"latest_price":230.15,"market_value":3682.4,"unrealized_gain_loss":-32.0},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":28,"average_purchase_price":410.54,"latest_price":410.15,"market_value":11484.2,"unrealized_gain_loss":-11.0},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":36,"average_purchase_price":137.19,"latest_price":135.15,"market_value":4865.4,"unrealized_gain_loss":-73.6},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":32,"average_purchase_price":30.22,"latest_price":28.15,"market_value":900.8,"unrealized_gain_loss":-66.2},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"V","company_name":"Visa Inc.","shares_held":13,"average_purchase_price":297.65,"latest_price":295.15,"market_value":3836.95,"unrealized_gain_loss":-32.5},{"portfolio_id":5,"portfolio_name":"Technology Portfolio","investor_name":"Diego Herrera","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":7,"average_purchase_price":117.25,"latest_price":115.15,"market_value":806.05,"unrealized_gain_loss":-14.7},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"AAPL","company_name":"Apple Inc.","shares_held":9,"average_purchase_price":220.75,"latest_price":220.15,"market_value":1981.35,"unrealized_gain_loss":-5.4},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":13,"average_purchase_price":185.75,"latest_price":185.15,"market_value":2406.95,"unrealized_gain_loss":-7.8},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"CVX","company_name":"Chevron Corporation","shares_held":11,"average_purchase_price":161.65,"latest_price":160.15,"market_value":1761.65,"unrealized_gain_loss":-16.5},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"DIS","company_name":"Walt Disney Company","shares_held":11,"average_purchase_price":96.15,"latest_price":95.15,"market_value":1046.65,"unrealized_gain_loss":-11.0},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":17,"average_purchase_price":503.75,"latest_price":500.15,"market_value":8502.55,"unrealized_gain_loss":-61.2},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":28,"average_purchase_price":156.94,"latest_price":155.15,"market_value":4344.2,"unrealized_gain_loss":-50.0},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":34,"average_purchase_price":231.62,"latest_price":230.15,"market_value":7825.1,"unrealized_gain_loss":-50.0},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":7,"average_purchase_price":412.15,"latest_price":410.15,"market_value":2871.05,"unrealized_gain_loss":-14.0},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":30,"average_purchase_price":137.17,"latest_price":135.15,"market_value":4054.5,"unrealized_gain_loss":-60.5},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":36,"average_purchase_price":29.22,"latest_price":28.15,"market_value":1013.4,"unrealized_gain_loss":-38.6},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"V","company_name":"Visa Inc.","shares_held":16,"average_purchase_price":296.65,"latest_price":295.15,"market_value":4722.4,"unrealized_gain_loss":-24.0},{"portfolio_id":6,"portfolio_name":"Retirement Portfolio","investor_name":"Hannah Olsen","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":9,"average_purchase_price":116.25,"latest_price":115.15,"market_value":1036.35,"unrealized_gain_loss":-9.9},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"AAPL","company_name":"Apple Inc.","shares_held":11,"average_purchase_price":223.25,"latest_price":220.15,"market_value":2421.65,"unrealized_gain_loss":-34.1},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":17,"average_purchase_price":188.25,"latest_price":185.15,"market_value":3147.55,"unrealized_gain_loss":-52.7},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"CVX","company_name":"Chevron Corporation","shares_held":13,"average_purchase_price":160.65,"latest_price":160.15,"market_value":2081.95,"unrealized_gain_loss":-6.5},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"DIS","company_name":"Walt Disney Company","shares_held":13,"average_purchase_price":95.15,"latest_price":95.15,"market_value":1236.95,"unrealized_gain_loss":0.0},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":36,"average_purchase_price":503.22,"latest_price":500.15,"market_value":18005.4,"unrealized_gain_loss":-110.6},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":22,"average_purchase_price":155.1,"latest_price":155.15,"market_value":3413.3,"unrealized_gain_loss":1.0},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":28,"average_purchase_price":230.79,"latest_price":230.15,"market_value":6444.2,"unrealized_gain_loss":-18.0},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":9,"average_purchase_price":410.15,"latest_price":410.15,"market_value":3691.35,"unrealized_gain_loss":0.0},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":7,"average_purchase_price":138.75,"latest_price":135.15,"market_value":946.05,"unrealized_gain_loss":-25.2},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":30,"average_purchase_price":29.3,"latest_price":28.15,"market_value":844.5,"unrealized_gain_loss":-34.5},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"V","company_name":"Visa Inc.","shares_held":18,"average_purchase_price":294.65,"latest_price":295.15,"market_value":5312.7,"unrealized_gain_loss":9.0},{"portfolio_id":7,"portfolio_name":"Growth Portfolio","investor_name":"Liam Sullivan","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":11,"average_purchase_price":117.75,"latest_price":115.15,"market_value":1266.65,"unrealized_gain_loss":-28.6},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"AAPL","company_name":"Apple Inc.","shares_held":13,"average_purchase_price":222.25,"latest_price":220.15,"market_value":2861.95,"unrealized_gain_loss":-27.3},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":19,"average_purchase_price":186.25,"latest_price":185.15,"market_value":3517.85,"unrealized_gain_loss":-20.9},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"CVX","company_name":"Chevron Corporation","shares_held":15,"average_purchase_price":162.15,"latest_price":160.15,"market_value":2402.25,"unrealized_gain_loss":-30.0},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"DIS","company_name":"Walt Disney Company","shares_held":18,"average_purchase_price":97.65,"latest_price":95.15,"market_value":1712.7,"unrealized_gain_loss":-45.0},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":30,"average_purchase_price":502.02,"latest_price":500.15,"market_value":15004.5,"unrealized_gain_loss":-56.0},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":11,"average_purchase_price":154.65,"latest_price":155.15,"market_value":1706.65,"unrealized_gain_loss":5.5},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":22,"average_purchase_price":230.97,"latest_price":230.15,"market_value":5063.3,"unrealized_gain_loss":-18.0},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":11,"average_purchase_price":412.65,"latest_price":410.15,"market_value":4511.65,"unrealized_gain_loss":-27.5},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":9,"average_purchase_price":136.75,"latest_price":135.15,"market_value":1216.35,"unrealized_gain_loss":-14.4},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":24,"average_purchase_price":29.71,"latest_price":28.15,"market_value":675.6,"unrealized_gain_loss":-37.4},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"V","company_name":"Visa Inc.","shares_held":28,"average_purchase_price":295.54,"latest_price":295.15,"market_value":8264.2,"unrealized_gain_loss":-11.0},{"portfolio_id":8,"portfolio_name":"Balanced Portfolio","investor_name":"Noah Williams","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":13,"average_purchase_price":116.75,"latest_price":115.15,"market_value":1496.95,"unrealized_gain_loss":-20.8},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"AAPL","company_name":"Apple Inc.","shares_held":15,"average_purchase_price":223.75,"latest_price":220.15,"market_value":3302.25,"unrealized_gain_loss":-54.0},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":30,"average_purchase_price":187.17,"latest_price":185.15,"market_value":5554.5,"unrealized_gain_loss":-60.5},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"CVX","company_name":"Chevron Corporation","shares_held":17,"average_purchase_price":161.15,"latest_price":160.15,"market_value":2722.55,"unrealized_gain_loss":-17.0},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"DIS","company_name":"Walt Disney Company","shares_held":10,"average_purchase_price":95.65,"latest_price":95.15,"market_value":951.5,"unrealized_gain_loss":-5.0},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":24,"average_purchase_price":502.1,"latest_price":500.15,"market_value":12003.6,"unrealized_gain_loss":-46.9},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":13,"average_purchase_price":156.15,"latest_price":155.15,"market_value":2016.95,"unrealized_gain_loss":-13.0},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":26,"average_purchase_price":231.11,"latest_price":230.15,"market_value":5983.9,"unrealized_gain_loss":-25.0},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":13,"average_purchase_price":411.65,"latest_price":410.15,"market_value":5331.95,"unrealized_gain_loss":-19.5},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":11,"average_purchase_price":135.75,"latest_price":135.15,"market_value":1486.65,"unrealized_gain_loss":-6.6},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":11,"average_purchase_price":29.25,"latest_price":28.15,"market_value":309.65,"unrealized_gain_loss":-12.1},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"V","company_name":"Visa Inc.","shares_held":22,"average_purchase_price":296.06,"latest_price":295.15,"market_value":6493.3,"unrealized_gain_loss":-20.0},{"portfolio_id":9,"portfolio_name":"Dividend Portfolio","investor_name":"Sophia Martinez","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":19,"average_purchase_price":115.75,"latest_price":115.15,"market_value":2187.85,"unrealized_gain_loss":-11.4},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"AAPL","company_name":"Apple Inc.","shares_held":19,"average_purchase_price":222.75,"latest_price":220.15,"market_value":4182.85,"unrealized_gain_loss":-49.4},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":24,"average_purchase_price":187.67,"latest_price":185.15,"market_value":4443.6,"unrealized_gain_loss":-60.4},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"CVX","company_name":"Chevron Corporation","shares_held":10,"average_purchase_price":160.15,"latest_price":160.15,"market_value":1601.5,"unrealized_gain_loss":0.0},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"DIS","company_name":"Walt Disney Company","shares_held":22,"average_purchase_price":95.1,"latest_price":95.15,"market_value":2093.3,"unrealized_gain_loss":1.0},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":28,"average_purchase_price":502.71,"latest_price":500.15,"market_value":14004.2,"unrealized_gain_loss":-71.8},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":15,"average_purchase_price":155.15,"latest_price":155.15,"market_value":2327.25,"unrealized_gain_loss":0.0},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":11,"average_purchase_price":230.65,"latest_price":230.15,"market_value":2531.65,"unrealized_gain_loss":-5.5},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":15,"average_purchase_price":409.65,"latest_price":410.15,"market_value":6152.25,"unrealized_gain_loss":7.5},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":13,"average_purchase_price":138.25,"latest_price":135.15,"market_value":1756.95,"unrealized_gain_loss":-40.3},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":13,"average_purchase_price":30.75,"latest_price":28.15,"market_value":365.95,"unrealized_gain_loss":-33.8},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"V","company_name":"Visa Inc.","shares_held":26,"average_purchase_price":296.5,"latest_price":295.15,"market_value":7673.9,"unrealized_gain_loss":-35.0},{"portfolio_id":10,"portfolio_name":"Energy Portfolio","investor_name":"Ethan Brown","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":11,"average_purchase_price":117.25,"latest_price":115.15,"market_value":1266.65,"unrealized_gain_loss":-23.1},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"AAPL","company_name":"Apple Inc.","shares_held":11,"average_purchase_price":220.75,"latest_price":220.15,"market_value":2421.65,"unrealized_gain_loss":-6.6},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"AMZN","company_name":"Amazon.com Inc.","shares_held":28,"average_purchase_price":186.21,"latest_price":185.15,"market_value":5184.2,"unrealized_gain_loss":-29.8},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"CVX","company_name":"Chevron Corporation","shares_held":12,"average_purchase_price":161.65,"latest_price":160.15,"market_value":1921.8,"unrealized_gain_loss":-18.0},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"DIS","company_name":"Walt Disney Company","shares_held":26,"average_purchase_price":95.46,"latest_price":95.15,"market_value":2473.9,"unrealized_gain_loss":-8.0},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"GS","company_name":"Goldman Sachs Group","shares_held":11,"average_purchase_price":502.25,"latest_price":500.15,"market_value":5501.65,"unrealized_gain_loss":-23.1},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"JNJ","company_name":"Johnson \u0026 Johnson","shares_held":17,"average_purchase_price":157.65,"latest_price":155.15,"market_value":2637.55,"unrealized_gain_loss":-42.5},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"JPM","company_name":"JPMorgan Chase \u0026 Co.","shares_held":13,"average_purchase_price":232.15,"latest_price":230.15,"market_value":2991.95,"unrealized_gain_loss":-26.0},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"MSFT","company_name":"Microsoft Corporation","shares_held":10,"average_purchase_price":412.15,"latest_price":410.15,"market_value":4101.5,"unrealized_gain_loss":-20.0},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"NVDA","company_name":"NVIDIA Corporation","shares_held":15,"average_purchase_price":136.25,"latest_price":135.15,"market_value":2027.25,"unrealized_gain_loss":-16.5},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"PFE","company_name":"Pfizer Inc.","shares_held":15,"average_purchase_price":29.75,"latest_price":28.15,"market_value":422.25,"unrealized_gain_loss":-24.0},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"V","company_name":"Visa Inc.","shares_held":30,"average_purchase_price":297.12,"latest_price":295.15,"market_value":8854.5,"unrealized_gain_loss":-59.0},{"portfolio_id":11,"portfolio_name":"Starter Portfolio","investor_name":"Mia Johnson","ticker":"XOM","company_name":"Exxon Mobil Corporation","shares_held":24,"average_purchase_price":116.71,"latest_price":115.15,"market_value":2763.6,"unrealized_gain_loss":-37.4}],"companies":[{"ticker":"AAPL","company_label":"AAPL - Apple Inc."},{"ticker":"AMZN","company_label":"AMZN - Amazon.com Inc."},{"ticker":"CVX","company_label":"CVX - Chevron Corporation"},{"ticker":"DIS","company_label":"DIS - Walt Disney Company"},{"ticker":"GS","company_label":"GS - Goldman Sachs Group"},{"ticker":"JNJ","company_label":"JNJ - Johnson \u0026 Johnson"},{"ticker":"JPM","company_label":"JPM - JPMorgan Chase \u0026 Co."},{"ticker":"MSFT","company_label":"MSFT - Microsoft Corporation"},{"ticker":"NVDA","company_label":"NVDA - NVIDIA Corporation"},{"ticker":"PFE","company_label":"PFE - Pfizer Inc."},{"ticker":"V","company_label":"V - Visa Inc."},{"ticker":"XOM","company_label":"XOM - Exxon Mobil Corporation"}],"portfolios":[{"portfolio_id":1,"portfolio_label":"1 - Ava Morgan - Retirement Portfolio"},{"portfolio_id":2,"portfolio_label":"2 - Ava Morgan - Growth Portfolio"},{"portfolio_id":3,"portfolio_label":"3 - Marcus Chen - Long-Term Portfolio"},{"portfolio_id":4,"portfolio_label":"4 - Priya Kapoor - Income Portfolio"},{"portfolio_id":5,"portfolio_label":"5 - Diego Herrera - Technology Portfolio"},{"portfolio_id":6,"portfolio_label":"6 - Hannah Olsen - Retirement Portfolio"},{"portfolio_id":7,"portfolio_label":"7 - Liam Sullivan - Growth Portfolio"},{"portfolio_id":8,"portfolio_label":"8 - Noah Williams - Balanced Portfolio"},{"portfolio_id":9,"portfolio_label":"9 - Sophia Martinez - Dividend Portfolio"},{"portfolio_id":10,"portfolio_label":"10 - Ethan Brown - Energy Portfolio"},{"portfolio_id":11,"portfolio_label":"11 - Mia Johnson - Starter Portfolio"}]}</script>
+<script>
+'use strict';
+const data = JSON.parse(document.getElementById('snapshot').textContent);
+const byId = id => document.getElementById(id);
+const money = value => value == null ? "—" : Number(value).toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+const price = value => value == null ? "—" : Number(value).toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:4});
+const count = value => Number(value).toLocaleString('en-US');
+const dateTime = value => String(value).replace('T',' ').slice(0,19);
+const sqlString = value => "'" + String(value).replace(/'/g,"''") + "'";
+function node(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+function addRow(body, values, numeric=[]) {
+  const row = body.insertRow();
+  values.forEach((value, i) => {
+    const cell = row.insertCell();
+    if (value instanceof Node) cell.append(value);
+    else cell.textContent = value;
+    if (numeric.includes(i)) cell.className = 'num';
+  });
+}
+function emptyRow(body, columns, text) {
+  const cell = body.insertRow().insertCell();
+  cell.colSpan = columns;
+  cell.textContent = text;
+}
+function showScreen(target) {
+  document.querySelectorAll('section.screen').forEach(el => el.hidden = el.id !== target);
+  document.querySelectorAll('nav [data-go]').forEach(el => {
+    if (el.dataset.go === target) el.setAttribute('aria-current','true');
+    else el.removeAttribute('aria-current');
+  });
+}
+document.querySelectorAll('nav [data-go]').forEach(btn => btn.addEventListener('click', () => showScreen(btn.dataset.go)));
+const details = new Map(data.detail.map(r => [r.transaction_ref, r]));
+let selected = null;
+const cancel = document.querySelector('[data-proc="dbo.p_UpdateTransactionStatus"]');
+function selectTrade(ref) {
+  selected = details.get(ref);
+  const body = byId('detailBody');
+  body.replaceChildren();
+  byId('detail').querySelector('.said').hidden = true;
+  cancel.disabled = !selected || selected.status !== 'Executed';
+  if (!selected) {
+    emptyRow(body, 2, 'No trade detail in this export.');
+    return;
+  }
+  byId('detail-caption').textContent = selected.transaction_ref;
+  const r = selected;
+  const fields = [
+    ['Investor',r.investor_name], ['Portfolio','#'+r.portfolio_id+' · '+r.portfolio_name],
+    ['Company',r.ticker+' · '+r.company_name], ['Sector',r.sector_name], ['Trade',r.transaction_type],
+    ['Shares',count(r.quantity)], ['Price per share ($)',price(r.price_per_share)], ['Trade value ($)',money(r.transaction_value)],
+    ['Status',r.status], ['Traded',dateTime(r.transaction_datetime)]
+  ];
+  for (const [name,value] of fields) {
+    const row = body.insertRow();
+    const head = node('th',name); head.scope = 'row'; row.append(head);
+    row.insertCell().textContent=value;
+  }
+}
+for (const r of data.list) {
+  const link = node('button',r.transaction_ref,'link mono');
+  link.onclick = () => { selectTrade(r.transaction_ref); showScreen('detail'); };
+  addRow(byId('listBody'), [link,r.investor_name,r.transaction_type+' '+r.ticker,money(r.transaction_value),r.status,r.transaction_date], [3]);
+}
+byId('list-caption').textContent = 'Newest '+data.list.length+' trades in the database export';
+if (!data.list.length) emptyRow(byId('listBody'),6,'No trades in this export.');
+selectTrade(data.list[0]?.transaction_ref);
+document.querySelector('[data-return]').onclick = () => showScreen('list');
+for (const r of data.sectors) {
+  addRow(byId('reportBody'), [
+    r.sector_name, count(r.company_count), count(r.transaction_count),
+    money(r.total_transaction_value), money(r.average_transaction_value)
+  ], [1,2,3,4]);
+}
+if (!data.sectors.length) emptyRow(byId('reportBody'),5,'No sectors in this export.');
+for (const r of data.history) {
+  addRow(byId('adminBody'), [
+    r.transaction_ref, r.investor_name, r.transaction_type+' '+count(r.quantity)+' '+r.ticker,
+    r.audit_action, r.old_status ?? '—', r.new_status, dateTime(r.changed_at)
+  ]);
+}
+byId('history-caption').textContent = 'Latest '+data.history.length+' audit events';
+if (!data.history.length) emptyRow(byId('adminBody'),7,'No audit events in this export.');
+for (const r of data.portfolios) byId('f-portfolio').add(new Option(r.portfolio_label,r.portfolio_id));
+for (const r of data.companies) byId('f-ticker').add(new Option(r.company_label,r.ticker));
+
+const holdingsSelect = byId('holdings-portfolio');
+const portfolioLabels = new Map(data.portfolios.map(r => [r.portfolio_id,r.portfolio_label]));
+for (const r of data.performance) {
+  if (!portfolioLabels.has(r.portfolio_id)) {
+    portfolioLabels.set(r.portfolio_id, [r.portfolio_id,r.investor_name,r.portfolio_name].join(' - '));
+  }
+}
+for (const [id,label] of portfolioLabels) holdingsSelect.add(new Option(label,id));
+function showHoldings() {
+  const body = byId('dashBody');
+  body.replaceChildren();
+  const positions = data.performance.filter(r => r.portfolio_id === Number(holdingsSelect.value));
+  for (const r of positions) {
+    const company = node('span',r.ticker);
+    company.append(node('span',r.company_name,'company-name'));
+    addRow(body, [
+      company, count(r.shares_held), price(r.average_purchase_price), price(r.latest_price),
+      money(r.market_value), money(r.unrealized_gain_loss)
+    ], [1,2,3,4,5]);
+  }
+  if (!positions.length) emptyRow(body,6,'No open positions in this export for this portfolio.');
+}
+holdingsSelect.disabled = !portfolioLabels.size;
+holdingsSelect.addEventListener('change',showHoldings);
+showHoldings();
+function showCall(section, proc, args) {
+  const out = section.querySelector('.said');
+  const box = node('textarea'); box.readOnly = true; box.setAttribute('aria-label','SQL command');
+  box.value = 'USE [ist659_nyse_project];\nEXEC '+proc+'\n    '+args.join(',\n    ')+';';
+  out.replaceChildren(node('strong','SQL command ready'),node('span','Copy and run this command in VS Code with MSSQL. Refresh the export to see database changes.'),box);
+  out.hidden = false; box.focus(); box.select();
+}
+cancel.onclick = () => {
+  if (selected?.status === 'Executed') showCall(byId('detail'),cancel.dataset.proc,['@transaction_ref = '+sqlString(selected.transaction_ref),"@new_status = 'Cancelled'"]);
+};
+const form = byId('order-form');
+const submit = form.querySelector('[data-proc]');
+submit.disabled = !data.portfolios.length || !data.companies.length;
+form.onsubmit = event => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+  const args = ['f-portfolio','f-ticker','f-type','f-shares'].map(id => {
+    const field = byId(id);
+    return field.dataset.param+' = '+(id === 'f-shares' || id === 'f-portfolio' ? String(Number(field.value)) : sqlString(field.value));
+  });
+  showCall(byId('create'),submit.dataset.proc,args);
+};
+form.onreset = form.oninput = () => { byId('create').querySelector('.said').hidden = true; };
+</script>
+</body>
+</html>
